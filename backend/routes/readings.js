@@ -5,7 +5,7 @@ const router = express.Router();
 // IMPORTANT:
 // If your actual filename is models/reading.js (lowercase),
 // use this exact lowercase import for Linux/Render compatibility.
-const Reading = require('../models/reading');
+const Reading = require('../models/Reading');
 const Sensor = require('../models/Sensor');
 
 // ==========================================
