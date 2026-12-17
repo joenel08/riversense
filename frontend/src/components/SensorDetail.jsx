@@ -37,7 +37,7 @@ const SensorDetail = () => {
   const [readings, setReadings] = useState([]);
   const [timeRange, setTimeRange] = useState('24h');
   const [openAccordion, setOpenAccordion] = useState('1 Hour');
-  
+
   // --- MAP REF & SEARCH STATE ---
   const mapRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -73,15 +73,23 @@ const SensorDetail = () => {
   ];
 
   // --- UPDATED COLORS FOR ORP ---
-  const orpColors = generateGradientColors('#ff0000', '#00ff00', 10); 
+  const orpColors = generateGradientColors('#ff0000', '#00ff00', 10);
   const turbidityColors = generateGradientColors('#ff0000', '#0000ff', 10);
   const tempColors = generateGradientColors('#0000ff', '#ff0000', 5);
-  const tdsColors = generateGradientColors('#00ff00', '#ff0000', 10); 
+  const tdsColors = generateGradientColors('#00ff00', '#ff0000', 10);
   const ecColors = generateGradientColors('#00ff00', '#ff0000', 10);
 
   const paramConfig = {
-    co2: { label: 'CO₂', color: '#9b59b6', unit: 'ppm' },
-    no2: { label: 'NO₂', color: '#e84393', unit: 'ppb' },
+    co2: {
+      label: 'CO₂',
+      color: '#9b59b6',
+      unit: 'ppm'
+    },
+    co: {
+      label: 'CO',
+      color: '#e67e22',
+      unit: 'ppm'
+    }
   };
 
   // --- API FETCH (SILENT REFRESH) ---
@@ -99,28 +107,28 @@ const SensorDetail = () => {
         console.error('Error fetching sensor data:', err);
       }
     };
-    
+
     // Initial fetch
-    fetchData(); 
-    
+    fetchData();
+
     // Silent refresh every 10 seconds
-    const interval = setInterval(fetchData, 10000); 
-    
+    const interval = setInterval(fetchData, 10000);
+
     return () => clearInterval(interval);
   }, [sensorId]);
 
   // --- SEARCH LOCATION FUNCTION ---
   const handleSearch = async () => {
     if (!searchQuery.trim()) return alert("Please enter a location.");
-    
+
     const map = mapRef.current;
     if (!map) return alert("Map is still loading, please wait a moment.");
-    
+
     setIsSearching(true);
 
     try {
       const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchQuery)}&limit=1`);
-      
+
       if (!response.ok) throw new Error(`API Error: ${response.status}`);
 
       const data = await response.json();
@@ -151,20 +159,35 @@ const SensorDetail = () => {
   const filteredReadings = getFilteredReadings();
 
   const getAverageValue = (paramKey) => {
-    if (filteredReadings.length === 0) return null;
-    
-    const hasParam = filteredReadings.some(r => r[paramKey] !== undefined && r[paramKey] !== null);
-    if (!hasParam) return null;
-    
-    const sum = filteredReadings.reduce((acc, curr) => acc + (curr[paramKey] || 0), 0);
-    return (sum / filteredReadings.length);
+    const values = filteredReadings
+      .map(r => r[paramKey])
+      .filter(value =>
+        value !== null &&
+        value !== undefined &&
+        Number.isFinite(Number(value))
+      )
+      .map(Number);
+
+    if (values.length === 0) return null;
+
+    const sum = values.reduce((total, value) => total + value, 0);
+
+    return sum / values.length;
   };
 
   // --- UPDATED PARAMETERS (OXYGEN -> ORP) ---
   const getParameters = () => {
-    return ['ph', 'turbidity', 'orp', 'temperature', 'tds', 'ec', 'co2', 'no2'];
+    return [
+      'ph',
+      'turbidity',
+      'orp',
+      'temperature',
+      'tds',
+      'ec',
+      'co2',
+      'co'
+    ];
   };
-
   const toggleAccordion = (title) => {
     setOpenAccordion(openAccordion === title ? null : title);
   };
@@ -277,7 +300,7 @@ const SensorDetail = () => {
   };
 
   const renderParameterVisual = (paramKey, value) => {
-    if (value === null || value === undefined) return null; 
+    if (value === null || value === undefined) return null;
 
     if (paramKey === 'ph') return renderPHScale(value);
     if (paramKey === 'orp') return renderScaleBar(value, 0, 600, 10, orpColors, 'mV', 'ORP');
@@ -288,7 +311,7 @@ const SensorDetail = () => {
 
     const config = paramConfig[paramKey];
     if (!config) return null;
-    
+
     let displayValue = value.toFixed(1);
     return (
       <div style={{
@@ -365,14 +388,14 @@ const SensorDetail = () => {
           ref={mapRef}
         >
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          
+
           <Marker position={[sensor.latitude, sensor.longitude]}>
             <Popup>
-              <strong>{sensor.name}</strong><br/>
+              <strong>{sensor.name}</strong><br />
               Type: {sensor.type.toUpperCase()}
             </Popup>
           </Marker>
-          
+
         </MapContainer>
       </div>
 
@@ -420,32 +443,32 @@ const SensorDetail = () => {
           </div>
         </div>
         <hr style={{ border: 'none', borderTop: '1px solid #e5e7eb', margin: '1px 0' }} />
-        
+
         {/* --- SEARCH BAR --- */}
         <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #c0c0c0', borderRadius: '50px', padding: '4px 6px 4px 12px', background: '#fff', width: 'auto' }}>
           <MapPin size={30} color="#fff" fill="#0667f5" />
-          <input 
-            type="text" 
-            placeholder="Search Location (e.g. Tuguegarao)" 
+          <input
+            type="text"
+            placeholder="Search Location (e.g. Tuguegarao)"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            style={{ border: 'none', outline: 'none', flex: 1, padding: '4px', fontSize: '12px', background: 'transparent' }} 
+            style={{ border: 'none', outline: 'none', flex: 1, padding: '4px', fontSize: '12px', background: 'transparent' }}
           />
-          <button 
+          <button
             onClick={handleSearch}
             disabled={isSearching}
-            style={{ 
-              background: isSearching ? '#90caf9' : '#0667f5', 
-              border: 'none', 
-              borderRadius: '50%', 
-              width: '28px', 
-              height: '28px', 
-              color: 'white', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              cursor: isSearching ? 'wait' : 'pointer' 
+            style={{
+              background: isSearching ? '#90caf9' : '#0667f5',
+              border: 'none',
+              borderRadius: '50%',
+              width: '28px',
+              height: '28px',
+              color: 'white',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: isSearching ? 'wait' : 'pointer'
             }}
           >
             <Search size={16} />

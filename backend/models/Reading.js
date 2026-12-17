@@ -1,20 +1,31 @@
 const mongoose = require('mongoose');
 
 const ReadingSchema = new mongoose.Schema({
-  sensorId: { type: mongoose.Schema.Types.ObjectId, ref: 'Sensor', required: true },
-  // water parameters
+  sensorId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Sensor',
+    required: true
+  },
+
+  // Water quality parameters
   ph: Number,
   turbidity: Number,
-  oxygen: Number,
+  orp: Number,          // Oxidation-Reduction Potential (mV)
   temperature: Number,
-   tds: Number, // <-- ADDED
-  ec: Number, 
-  // air parameters
-  co2: Number,
-  no2: Number,
-  // alert flags
-  alerts: [String], // e.g., ["pH too high", "CO2 elevated"]
-  timestamp: { type: Date, default: Date.now }
+  tds: Number,
+  ec: Number,
+
+  // Air quality parameters
+  co2: Number,          // Carbon Dioxide (ppm)
+  co: Number,           // Carbon Monoxide (ppm)
+
+  // Alert flags
+  alerts: [String],
+
+  timestamp: {
+    type: Date,
+    default: Date.now
+  }
 });
 
 module.exports = mongoose.model('Reading', ReadingSchema);

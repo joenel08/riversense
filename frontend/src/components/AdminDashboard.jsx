@@ -47,6 +47,7 @@ const useMediaQuery = (query) => {
 };
 
 const AdminDashboard = () => {
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [sensors, setSensors] = useState([]);
   const [readings, setReadings] = useState({});
   const [formData, setFormData] = useState({ name: '', type: 'water', hardwareId: '', latitude: '', longitude: '' });
@@ -68,9 +69,9 @@ const AdminDashboard = () => {
   const [useCustomDate, setUseCustomDate] = useState(false);
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
-  
+
   // --- TAB STATE (Averages vs Trends) ---
-  const [modalTab, setModalTab] = useState('averages'); 
+  const [modalTab, setModalTab] = useState('averages');
 
   const navigate = useNavigate();
   const timeRangeOptions = { '1h': 1, '3h': 3, '6h': 6, '12h': 12, '24h': 24 };
@@ -94,17 +95,24 @@ const AdminDashboard = () => {
   };
 
   const pH_COLORS = ['#ff0000', '#ff4d00', '#ff9900', '#ffcc00', '#ffff00', '#b8e600', '#80e500', '#00cc44', '#00b3b3', '#3399ff', '#3333ff', '#6600cc', '#9900cc', '#cc66cc', '#ff66ff'];
-  const orpColors = generateGradientColors('#ff0000', '#00ff00', 10); 
+  const orpColors = generateGradientColors('#ff0000', '#00ff00', 10);
   const turbidityColors = generateGradientColors('#ff0000', '#0000ff', 10);
   const tempColors = generateGradientColors('#0000ff', '#ff0000', 5);
-  const tdsColors = generateGradientColors('#00ff00', '#ff0000', 10); 
+  const tdsColors = generateGradientColors('#00ff00', '#ff0000', 10);
   const ecColors = generateGradientColors('#00ff00', '#ff0000', 10);
 
   const paramConfig = {
-    co2: { label: 'CO₂', color: '#9b59b6', unit: 'ppm' },
-    no2: { label: 'NO₂', color: '#e84393', unit: 'ppb' },
+    co2: {
+      label: 'CO₂',
+      color: '#9b59b6',
+      unit: 'ppm'
+    },
+    co: {
+      label: 'CO',
+      color: '#e67e22',
+      unit: 'ppm'
+    }
   };
-
   // --- API FETCH ---
   const fetchData = async () => {
     try {
@@ -122,7 +130,7 @@ const AdminDashboard = () => {
   };
 
   useEffect(() => {
-    fetchData(); 
+    fetchData();
     const interval = setInterval(fetchData, 5000); // Silent refresh every 5 seconds
     return () => clearInterval(interval);
   }, []);
@@ -216,16 +224,35 @@ const AdminDashboard = () => {
   const filteredReadings = getFilteredReadings();
 
   const getAverageValue = (paramKey) => {
-    if (filteredReadings.length === 0) return null;
-    const sum = filteredReadings.reduce((acc, curr) => acc + (curr[paramKey] || 0), 0);
-    return (sum / filteredReadings.length);
+    const values = filteredReadings
+      .map(r => r[paramKey])
+      .filter(value =>
+        value !== null &&
+        value !== undefined &&
+        Number.isFinite(Number(value))
+      )
+      .map(Number);
+
+    if (values.length === 0) return null;
+
+    const sum = values.reduce((total, value) => total + value, 0);
+
+    return sum / values.length;
   };
 
   // --- UNIVERSAL PARAMETERS ---
   const getParameters = () => {
-    return ['ph', 'turbidity', 'orp', 'temperature', 'tds', 'ec', 'co2', 'no2'];
+    return [
+      'ph',
+      'turbidity',
+      'orp',
+      'temperature',
+      'tds',
+      'ec',
+      'co2',
+      'co'
+    ];
   };
-
   // --- EXPORT CSV FUNCTION ---
   const exportToCSV = () => {
     if (filteredReadings.length === 0) return alert("No data to export for this time range.");
@@ -303,7 +330,7 @@ const AdminDashboard = () => {
   };
 
   const renderParameterVisual = (paramKey, value) => {
-    if (value === null || value === undefined) return null; 
+    if (value === null || value === undefined) return null;
 
     if (paramKey === 'ph') return renderPHScale(value);
     if (paramKey === 'orp') return renderScaleBar(value, 0, 600, 10, orpColors, 'mV', 'ORP');
@@ -327,10 +354,10 @@ const AdminDashboard = () => {
   const getChartData = (paramKey) => {
     const labels = filteredReadings.map(r => format(new Date(r.timestamp), 'HH:mm'));
     const data = filteredReadings.map(r => r[paramKey]);
-    
+
     let borderColor = '#0056b3';
     let bgColor = 'rgba(0, 86, 179, 0.1)';
-    
+
     if (paramKey === 'ph') { borderColor = '#FF6B6B'; bgColor = 'rgba(255, 107, 107, 0.1)'; }
     else if (paramKey === 'turbidity') { borderColor = '#4ECDC4'; bgColor = 'rgba(78, 205, 196, 0.1)'; }
     else if (paramKey === 'orp') { borderColor = '#45B7D1'; bgColor = 'rgba(69, 183, 209, 0.1)'; }
@@ -338,7 +365,10 @@ const AdminDashboard = () => {
     else if (paramKey === 'tds') { borderColor = '#A29BFE'; bgColor = 'rgba(162, 155, 254, 0.1)'; }
     else if (paramKey === 'ec') { borderColor = '#FDCB6E'; bgColor = 'rgba(253, 203, 110, 0.1)'; }
     else if (paramKey === 'co2') { borderColor = '#9b59b6'; bgColor = 'rgba(155, 89, 182, 0.1)'; }
-    else if (paramKey === 'no2') { borderColor = '#e84393'; bgColor = 'rgba(232, 67, 147, 0.1)'; }
+    else if (paramKey === 'co') {
+      borderColor = '#e67e22';
+      bgColor = 'rgba(230, 126, 34, 0.1)';
+    }
 
     return {
       labels,
@@ -358,7 +388,11 @@ const AdminDashboard = () => {
   const getAlertBadge = (reading) => {
     if (!reading) return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold', background: '#eee', color: '#666' }}>No Data</span>;
     let isAlert = reading.alerts && reading.alerts.length > 0;
-    let isWarning = (reading.ph && (reading.ph < 6.5 || reading.ph > 8.5)) || (reading.co2 && reading.co2 > 1000);
+    let isWarning =
+      (reading.ph !== null && reading.ph !== undefined &&
+        (reading.ph < 6.5 || reading.ph > 8.5)) ||
+      (reading.co2 !== null && reading.co2 !== undefined &&
+        reading.co2 > 1000);
 
     if (isAlert) return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold', background: '#ffebee', color: '#d32f2f' }}><AlertTriangle size={12} /> Alert</span>;
     if (isWarning) return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '4px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold', background: '#fff3e0', color: '#f57c00' }}><AlertTriangle size={12} /> Warning</span>;
@@ -408,12 +442,29 @@ const AdminDashboard = () => {
             <span style={{ fontSize: '12px', color: 'rgba(255,255,255,0.7)' }}>Water and Air Sensor Management</span>
           </div>
         </div>
-        
+
         <div style={{ display: 'flex', gap: '16px', width: isMobile ? '100%' : 'auto', justifyContent: isMobile ? 'center' : 'flex-end' }}>
           <button onClick={handlePrint} style={{ flex: isMobile ? 1 : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.3)', color: 'white', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontSize: '13px' }}>
             <Printer size={16} /> Print
           </button>
-          <button onClick={handleLogout} style={{ flex: isMobile ? 1 : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', background: '#d32f2f', border: 'none', color: 'white', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold' }}>
+          <button
+            onClick={() => setShowLogoutModal(true)}
+            style={{
+              flex: isMobile ? 1 : 'none',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              background: '#d32f2f',
+              border: 'none',
+              color: 'white',
+              padding: '8px 16px',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              fontSize: '13px',
+              fontWeight: 'bold'
+            }}
+          >
             <LogOut size={16} /> Logout
           </button>
         </div>
@@ -445,15 +496,15 @@ const AdminDashboard = () => {
         <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: '24px' }}>
 
           {/* --- LEFT: REGISTRATION FORM --- */}
-          <div className="no-print" style={{ 
-            width: isMobile ? '100%' : '350px', 
-            flexShrink: 0, 
-            background: 'white', 
-            padding: isMobile ? '16px' : '24px', 
-            borderRadius: '8px', 
-            border: '1px solid #e0e0e0', 
+          <div className="no-print" style={{
+            width: isMobile ? '100%' : '350px',
+            flexShrink: 0,
+            background: 'white',
+            padding: isMobile ? '16px' : '24px',
+            borderRadius: '8px',
+            border: '1px solid #e0e0e0',
             height: 'fit-content',
-            boxSizing: 'border-box' 
+            boxSizing: 'border-box'
           }}>
             <h2 style={{ fontSize: '16px', margin: '0 0 20px 0', color: '#333', borderBottom: '2px solid #eee', paddingBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               {editingId ? <Edit2 size={18} color="#0056b3" /> : <PlusCircle size={18} color="#0056b3" />}
@@ -503,17 +554,17 @@ const AdminDashboard = () => {
           </div>
 
           {/* --- RIGHT: SENSOR DATABASE TABLE --- */}
-          <div className="printable-area print-card" style={{ 
-            flex: 1, 
-            background: 'white', 
-            padding: isMobile ? '16px' : '24px', 
-            borderRadius: '8px', 
-            border: '1px solid #e0e0e0', 
-            overflow: 'hidden', 
+          <div className="printable-area print-card" style={{
+            flex: 1,
+            background: 'white',
+            padding: isMobile ? '16px' : '24px',
+            borderRadius: '8px',
+            border: '1px solid #e0e0e0',
+            overflow: 'hidden',
             minWidth: 0,
-            boxSizing: 'border-box' 
+            boxSizing: 'border-box'
           }}>
-            
+
             {/* Table Header & Filters */}
             <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'stretch' : 'center', marginBottom: '20px', gap: '12px' }}>
               <h2 style={{ fontSize: '16px', margin: 0, color: '#333', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -563,11 +614,28 @@ const AdminDashboard = () => {
                         <td style={{ padding: '12px', color: '#444', fontSize: '12px' }}>
                           {r ? (
                             <div>
-                              <div>pH: <b>{r.ph || '--'}</b> | Turb: <b>{r.turbidity || '--'}</b> | ORP: <b>{r.orp || '--'}</b></div>
-                              <div>TDS: <b>{r.tds || '--'}</b> | EC: <b>{r.ec || '--'}</b></div>
-                              <div>CO₂: <b>{r.co2 || '--'}</b> | NO₂: <b>{r.no2 || '--'}</b></div>
+                              <div>
+                                pH: <b>{r.ph ?? '--'}</b> |
+                                Turb: <b>{r.turbidity ?? '--'}</b> |
+                                ORP: <b>{r.orp ?? '--'}</b>
+                              </div>
+
+                              <div>
+                                Temp: <b>{r.temperature ?? '--'}°C</b> |
+                                TDS: <b>{r.tds ?? '--'}</b> |
+                                EC: <b>{r.ec ?? '--'}</b>
+                              </div>
+
+                              <div>
+                                CO₂: <b>{r.co2 ?? '--'} ppm</b> |
+                                CO: <b>{r.co ?? '--'} ppm</b>
+                              </div>
                             </div>
-                          ) : <span style={{ color: '#aaa', fontStyle: 'italic' }}>Awaiting telemetry...</span>}
+                          ) : (
+                            <span style={{ color: '#aaa', fontStyle: 'italic' }}>
+                              Awaiting telemetry...
+                            </span>
+                          )}
                         </td>
                         <td style={{ padding: '12px' }}>{getAlertBadge(r)}</td>
                         <td className="no-print" style={{ padding: '12px', textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '8px' }}>
@@ -600,7 +668,7 @@ const AdminDashboard = () => {
       {viewingSensor && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.6)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '10px' : '20px' }}>
           <div className="printable-area print-card" style={{ background: 'white', width: '100%', maxWidth: '800px', maxHeight: '90vh', borderRadius: '8px', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 50px rgba(0,0,0,0.3)', border: '1px solid #ccc', boxSizing: 'border-box' }}>
-            
+
             {/* Modal Header */}
             <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', padding: '16px', borderBottom: '2px solid #0056b3', background: '#f4f7f6', gap: '10px' }}>
               <div>
@@ -646,14 +714,14 @@ const AdminDashboard = () => {
 
               {/* --- TABS FOR VIEW SWITCHING --- */}
               <div style={{ display: 'flex', borderBottom: '1px solid #ddd', marginTop: '16px' }}>
-                <button 
-                  onClick={() => setModalTab('averages')} 
+                <button
+                  onClick={() => setModalTab('averages')}
                   style={{ padding: '10px 20px', background: 'transparent', border: 'none', borderBottom: modalTab === 'averages' ? '3px solid #0056b3' : '3px solid transparent', color: modalTab === 'averages' ? '#0056b3' : '#666', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   <BarChart2 size={16} /> Average Scales
                 </button>
-                <button 
-                  onClick={() => setModalTab('trends')} 
+                <button
+                  onClick={() => setModalTab('trends')}
                   style={{ padding: '10px 20px', background: 'transparent', border: 'none', borderBottom: modalTab === 'trends' ? '3px solid #0056b3' : '3px solid transparent', color: modalTab === 'trends' ? '#0056b3' : '#666', fontWeight: 'bold', cursor: 'pointer', fontSize: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   <LineChart size={16} /> Trend Graphs
@@ -667,7 +735,7 @@ const AdminDashboard = () => {
                 <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}><Activity className="animate-spin" style={{ margin: '0 auto' }} /> Loading...</div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  
+
                   {/* --- TAB 1: AVERAGES (EXISTING ACCORDIONS) --- */}
                   {modalTab === 'averages' && (
                     <>
@@ -733,26 +801,27 @@ const AdminDashboard = () => {
                         return (
                           <div key={paramKey} style={{ background: 'white', border: '1px solid #ddd', borderRadius: '8px', padding: '16px', height: '220px', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
                             <h4 style={{ margin: '0 0 10px 0', fontSize: '13px', color: '#333', textAlign: 'center', fontWeight: 'bold' }}>
-                              {paramKey === 'ph' ? 'pH Level' : 
-                               paramKey === 'orp' ? 'ORP (mV)' : 
-                               paramKey === 'turbidity' ? 'Turbidity (NTU)' :
-                               paramKey === 'temperature' ? 'Temperature (°C)' :
-                               paramKey === 'tds' ? 'TDS (ppm)' :
-                               paramKey === 'ec' ? 'EC (µS/cm)' :
-                               paramKey === 'co2' ? 'CO₂ (ppm)' : 'NO₂ (ppb)'}
+                              {paramKey === 'ph' ? 'pH Level' :
+                                paramKey === 'orp' ? 'ORP (mV)' :
+                                  paramKey === 'turbidity' ? 'Turbidity (NTU)' :
+                                    paramKey === 'temperature' ? 'Temperature (°C)' :
+                                      paramKey === 'tds' ? 'TDS (ppm)' :
+                                        paramKey === 'ec' ? 'EC (µS/cm)' :
+                                          paramKey === 'co2' ? 'Carbon Dioxide (ppm)' :
+                                            'Carbon Monoxide (ppm)'}
                             </h4>
                             <div style={{ height: '160px' }}>
-                              <Line 
-                                data={getChartData(paramKey)} 
-                                options={{ 
-                                  responsive: true, 
+                              <Line
+                                data={getChartData(paramKey)}
+                                options={{
+                                  responsive: true,
                                   maintainAspectRatio: false,
                                   plugins: { legend: { display: false } },
-                                  scales: { 
+                                  scales: {
                                     y: { beginAtZero: true, ticks: { font: { size: 10 } } },
                                     x: { ticks: { font: { size: 10 } } }
-                                  } 
-                                }} 
+                                  }
+                                }}
                               />
                             </div>
                           </div>
@@ -778,9 +847,130 @@ const AdminDashboard = () => {
           </div>
         </div>
       )}
+      {/* --- LOGOUT CONFIRMATION MODAL --- */}
+      {showLogoutModal && (
+        <div
+          onClick={() => setShowLogoutModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.6)',
+            zIndex: 10000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: 'white',
+              width: '100%',
+              maxWidth: '400px',
+              borderRadius: '10px',
+              padding: '28px',
+              textAlign: 'center',
+              boxShadow: '0 15px 40px rgba(0,0,0,0.25)',
+              boxSizing: 'border-box'
+            }}
+          >
+            <div style={{
+              width: '65px',
+              height: '65px',
+              background: '#ffebee',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 18px'
+            }}>
+              <LogOut size={30} color="#d32f2f" />
+            </div>
 
+            <h2 style={{
+              fontSize: '20px',
+              color: '#222',
+              margin: '0 0 10px',
+              fontWeight: 'bold'
+            }}>
+              Confirm Logout
+            </h2>
+
+            <p style={{
+              fontSize: '14px',
+              color: '#666',
+              lineHeight: '1.6',
+              margin: '0 0 25px'
+            }}>
+              Are you sure you want to log out of your RiverSense Admin Portal?
+              You will need to log in again to access your dashboard.
+            </p>
+
+            <div style={{
+              display: 'flex',
+              gap: '10px',
+              flexDirection: isMobile ? 'column-reverse' : 'row'
+            }}>
+              <button
+                type="button"
+                onClick={() => setShowLogoutModal(false)}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  background: 'white',
+                  color: '#555',
+                  border: '1px solid #ccc',
+                  borderRadius: '5px',
+                  fontSize: '13px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer'
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                style={{
+                  flex: 1,
+                  padding: '12px',
+                  background: '#d32f2f',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '5px',
+                  fontSize: '13px',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '7px'
+                }}
+              >
+                <LogOut size={15} />
+                Yes, Logout
+              </button>
+            </div>
+
+            <div style={{
+              marginTop: '18px',
+              fontSize: '10px',
+              color: '#aaa',
+              letterSpacing: '0.5px'
+            }}>
+              RIVERSENSE | SECURE ADMIN PORTAL
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+
+
+
   );
+
 };
 
 export default AdminDashboard;
